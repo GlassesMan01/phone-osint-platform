@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phone OSINT Platform - Multi-Tool Intelligence</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0a0e17; color: #e0e0e0; min-height: 100vh; }
+
+.header { background: linear-gradient(135deg, #1a1f35 0%, #0d1117 100%); border-bottom: 1px solid #30363d; padding: 20px 0; text-align: center; }
+.header h1 { font-size: 2rem; color: #58a6ff; margin-bottom: 5px; }
+.header p { color: #8b949e; font-size: 0.95rem; }
+.header .badge { display: inline-block; background: #238636; color: #fff; padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; margin-top: 8px; }
+
+.container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+.search-box { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 30px; margin: 20px 0; text-align: center; }
+.search-box h2 { color: #58a6ff; margin-bottom: 15px; font-size: 1.3rem; }
+.search-row { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.search-row input { background: #0d1117; border: 1px solid #30363d; color: #e0e0e0; padding: 12px 20px; font-size: 1.1rem; border-radius: 8px; width: 400px; max-width: 90vw; outline: none; transition: border-color 0.3s; }
+.search-row input:focus { border-color: #58a6ff; }
+.search-row input::placeholder { color: #484f58; }
+.search-row button { background: linear-gradient(135deg, #238636, #2ea043); color: #fff; border: none; padding: 12px 28px; font-size: 1.05rem; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.3s; }
+.search-row button:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(35,134,54,0.4); }
+.search-row button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+.search-hint { color: #484f58; font-size: 0.85rem; margin-top: 10px; }
+
+.progress-bar { display: none; margin: 20px 0; }
+.progress-bar .bar-bg { background: #21262d; border-radius: 8px; height: 6px; overflow: hidden; }
+.progress-bar .bar-fill { background: linear-gradient(90deg, #58a6ff, #238636); height: 100%; width: 0%; transition: width 0.5s; border-radius: 8px; }
+.progress-bar .status { color: #8b949e; font-size: 0.9rem; margin-top: 8px; text-align: center; }
+
+.actions-bar { display: none; justify-content: center; gap: 12px; margin: 20px 0; flex-wrap: wrap; }
+.actions-bar button { padding: 10px 22px; border-radius: 8px; border: 1px solid #30363d; background: #161b22; color: #e0e0e0; cursor: pointer; font-size: 0.95rem; transition: all 0.3s; }
+.actions-bar button:hover { border-color: #58a6ff; color: #58a6ff; }
+.actions-bar .btn-export { background: #238636; border-color: #238636; color: #fff; }
+.actions-bar .btn-export:hover { background: #2ea043; }
+
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; margin: 20px 0; }
+
+.tool-card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s; }
+.tool-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+.tool-card .card-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid #21262d; }
+.tool-card .card-header h3 { font-size: 1rem; color: #58a6ff; }
+.tool-card .card-header .status-badge { font-size: 0.75rem; padding: 3px 10px; border-radius: 10px; font-weight: 600; }
+.status-success { background: rgba(35,134,54,0.2); color: #3fb950; }
+.status-error { background: rgba(248,81,73,0.2); color: #f85149; }
+.status-info { background: rgba(88,166,255,0.2); color: #58a6ff; }
+.status-nokey { background: rgba(210,153,34,0.2); color: #d29922; }
+.tool-card .card-body { padding: 14px 16px; }
+.tool-card .card-body table { width: 100%; }
+.tool-card .card-body td { padding: 4px 0; font-size: 0.88rem; vertical-align: top; }
+.tool-card .card-body td:first-child { color: #8b949e; width: 40%; padding-right: 10px; }
+.tool-card .card-body td:last-child { color: #e0e0e0; word-break: break-word; }
+
+.comparison-section { display: none; margin: 30px 0; }
+.comparison-section h2 { color: #58a6ff; margin-bottom: 15px; font-size: 1.3rem; text-align: center; }
+.table-wrap { overflow-x: auto; border: 1px solid #30363d; border-radius: 10px; }
+.table-wrap table { width: 100%; border-collapse: collapse; min-width: 800px; }
+.table-wrap th { background: #161b22; color: #58a6ff; padding: 12px; text-align: left; font-size: 0.85rem; border-bottom: 1px solid #30363d; position: sticky; top: 0; }
+.table-wrap td { padding: 10px 12px; border-bottom: 1px solid #21262d; font-size: 0.85rem; color: #e0e0e0; }
+.table-wrap tr:hover td { background: rgba(88,166,255,0.05); }
+
+.footer { text-align: center; padding: 30px; margin-top: 40px; border-top: 1px solid #30363d; color: #484f58; font-size: 0.85rem; }
+.footer a { color: #58a6ff; text-decoration: none; }
+
+.tools-summary { display: none; background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px; margin: 20px 0; }
+.tools-summary h3 { color: #58a6ff; margin-bottom: 12px; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.summary-item { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; }
+.summary-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dot-success { background: #3fb950; }
+.dot-error { background: #f85149; }
+.dot-info { background: #58a6ff; }
+.dot-nokey { background: #d29922; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Phone OSINT Platform</h1>
+  <p>Multi-Tool Phone Number Intelligence - Query 20 OSINT Tools Simultaneously</p>
+  <span class="badge">OSINT Course - Task 2</span>
+</div>
+
+<div class="container">
+  <div class="search-box">
+    <h2>Enter Phone Number</h2>
+    <div class="search-row">
+      <input type="text" id="phoneInput" placeholder="+923001234567 or 03001234567" />
+      <button id="analyzeBtn" onclick="analyze()">Analyze Number</button>
+    </div>
+    <p class="search-hint">Supports international format (+923xx) and local format (03xx). Pakistani numbers auto-detected.</p>
+  </div>
+
+  <div class="progress-bar" id="progressBar">
+    <div class="bar-bg"><div class="bar-fill" id="progressFill"></div></div>
+    <div class="status" id="progressStatus">Querying OSINT tools...</div>
+  </div>
+
+  <div class="tools-summary" id="toolsSummary">
+    <h3>Results Summary</h3>
+    <div class="summary-grid" id="summaryGrid"></div>
+  </div>
+
+  <div class="actions-bar" id="actionsBar">
+    <button onclick="showCards()">Tool Cards</button>
+    <button onclick="showComparison()">Comparison Table</button>
+    <button class="btn-export" onclick="exportExcel()">Export to Excel (.xlsx)</button>
+  </div>
+
+  <div class="tool-grid" id="toolGrid"></div>
+
+  <div class="comparison-section" id="comparisonSection">
+    <h2>Comparison Table - All Tools</h2>
+    <div class="table-wrap" id="comparisonTable"></div>
+  </div>
+</div>
+
+<div class="footer">
+  <p><strong>OSINT Course - Task 2</strong> | Instructor: Hilmand Khan | Student: Khubab Ahmed</p>
+  <p style="margin-top:6px;">Phone OSINT Platform - Combining 20 tools into one unified interface</p>
+</div>
+
+<script>
+let lastResults = null;
+let lastPhone = '';
+
+async function analyze() {
+  const phone = document.getElementById('phoneInput').value.trim();
+  if (!phone) return alert('Please enter a phone number');
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = 'Analyzing...';
+
+  document.getElementById('progressBar').style.display = 'block';
+  document.getElementById('toolGrid').innerHTML = '';
+  document.getElementById('comparisonSection').style.display = 'none';
+  document.getElementById('actionsBar').style.display = 'none';
+  document.getElementById('toolsSummary').style.display = 'none';
+
+  let progress = 0;
+  const pInterval = setInterval(() => {
+    progress = Math.min(progress + Math.random() * 15, 90);
+    document.getElementById('progressFill').style.width = progress + '%';
+  }, 300);
+
+  try {
+    const res = await fetch(`/api/phone-osint?phone=${encodeURIComponent(phone)}`);
+    const data = await res.json();
+    clearInterval(pInterval);
+    document.getElementById('progressFill').style.width = '100%';
+    document.getElementById('progressStatus').textContent = 'Analysis complete!';
+
+    lastResults = data.results;
+    lastPhone = data.phone;
+    renderResults(data.results);
+    renderSummary(data.results);
+    renderComparison(data.results);
+
+    document.getElementById('actionsBar').style.display = 'flex';
+    document.getElementById('toolsSummary').style.display = 'block';
+  } catch (err) {
+    clearInterval(pInterval);
+    document.getElementById('progressStatus').textContent = 'Error: ' + err.message;
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Analyze Number';
+}
+
+function renderResults(results) {
+  const grid = document.getElementById('toolGrid');
+  grid.innerHTML = '';
+  results.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'tool-card';
+
+    let statusClass = 'status-' + r.status;
+    let statusText = r.status === 'success' ? 'SUCCESS' : r.status === 'error' ? 'ERROR' : r.status === 'no_key' ? 'NO API KEY' : 'INFO';
+
+    let bodyHtml = '';
+    if (r.data && typeof r.data === 'object') {
+      bodyHtml = '<table>';
+      for (const [k, v] of Object.entries(r.data)) {
+        let val = v;
+        if (typeof v === 'object' && v !== null) val = JSON.stringify(v, null, 1);
+        if (typeof val === 'string' && val.length > 300) val = val.substring(0, 300) + '...';
+        bodyHtml += `<tr><td>${k.replace(/_/g, ' ')}</td><td>${escapeHtml(String(val))}</td></tr>`;
+      }
+      bodyHtml += '</table>';
+    } else if (r.error) {
+      bodyHtml = `<p style="color:#f85149;font-size:0.88rem">${escapeHtml(r.error)}</p>`;
+    } else {
+      bodyHtml = '<p style="color:#484f58">No data available</p>';
+    }
+
+    card.innerHTML = `
+      <div class="card-header">
+        <h3>${escapeHtml(r.tool)}</h3>
+        <span class="status-badge ${statusClass}">${statusText}</span>
+      </div>
+      <div class="card-body">${bodyHtml}</div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderSummary(results) {
+  const grid = document.getElementById('summaryGrid');
+  grid.innerHTML = '';
+  results.forEach(r => {
+    const dotClass = r.status === 'success' ? 'dot-success' : r.status === 'error' ? 'dot-error' : r.status === 'no_key' ? 'dot-nokey' : 'dot-info';
+    grid.innerHTML += `<div class="summary-item"><span class="summary-dot ${dotClass}"></span>${escapeHtml(r.tool)}</div>`;
+  });
+}
+
+function renderComparison(results) {
+  const wrap = document.getElementById('comparisonTable');
+  const fields = new Set();
+  results.forEach(r => { if (r.data) Object.keys(r.data).forEach(k => fields.add(k)); });
+
+  let html = '<table><thead><tr><th>Field</th>';
+  results.forEach(r => html += `<th>${escapeHtml(r.tool)}</th>`);
+  html += '</tr></thead><tbody>';
+
+  fields.forEach(f => {
+    html += `<tr><td style="color:#8b949e;font-weight:600">${f.replace(/_/g, ' ')}</td>`;
+    results.forEach(r => {
+      let val = r.data ? r.data[f] : '';
+      if (val === undefined || val === null) val = '-';
+      if (typeof val === 'object') val = JSON.stringify(val);
+      if (typeof val === 'string' && val.length > 100) val = val.substring(0, 100) + '...';
+      html += `<td>${escapeHtml(String(val))}</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+}
+
+function showCards() {
+  document.getElementById('toolGrid').style.display = 'grid';
+  document.getElementById('comparisonSection').style.display = 'none';
+}
+function showComparison() {
+  document.getElementById('toolGrid').style.display = 'none';
+  document.getElementById('comparisonSection').style.display = 'block';
+}
+
+function exportExcel() {
+  if (!lastResults) return;
+  const wb = XLSX.utils.book_new();
+
+  // Summary sheet
+  const summaryData = lastResults.map(r => ({ Tool: r.tool, Status: r.status, 'Has Data': r.data ? 'Yes' : 'No' }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryData), 'Summary');
+
+  // Comparison sheet
+  const fields = new Set();
+  lastResults.forEach(r => { if (r.data) Object.keys(r.data).forEach(k => fields.add(k)); });
+  const compData = [];
+  fields.forEach(f => {
+    const row = { Field: f };
+    lastResults.forEach(r => {
+      let val = r.data ? r.data[f] : '';
+      if (val === undefined || val === null) val = '';
+      if (typeof val === 'object') val = JSON.stringify(val);
+      row[r.tool] = val;
+    });
+    compData.push(row);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(compData), 'Comparison');
+
+  // Individual tool sheets
+  lastResults.forEach(r => {
+    if (r.data) {
+      const rows = Object.entries(r.data).map(([k, v]) => ({
+        Field: k, Value: typeof v === 'object' ? JSON.stringify(v) : String(v)
+      }));
+      const name = r.tool.substring(0, 31);
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name);
+    }
+  });
+
+  XLSX.writeFile(wb, `phone-osint-${lastPhone.replace(/[^0-9]/g, '')}.xlsx`);
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+document.getElementById('phoneInput').addEventListener('keydown', e => { if (e.key === 'Enter') analyze(); });
+</script>
+</body>
+</html>
