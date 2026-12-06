@@ -4,7 +4,7 @@ A web-based Open Source Intelligence (OSINT) platform that analyzes phone number
 
 ## Live Demo
 
-**[Deployed URL will be added after Vercel deployment]**
+**https://phone-osint-platform.vercel.app**
 
 ## GitHub Repository
 
